@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Device type",
+        "description": "Choose what you are adding.\n\n{charger_desc}\n\n{inverter_desc}",
+        "data": {
+          "device_type": "Device type"
+        }
+      },
+      "connection": {
+        "title": "Connection",
+        "description": "Enter the Modbus TCP→RTU gateway address and the device ID on the bus.",
+        "data": {
+          "host": "Gateway IP address",
+          "port": "Port",
+          "unit_id": "Modbus unit ID",
+          "location": "Location",
+          "scan_interval": "Polling interval (seconds)",
+          "timeout": "Timeout (seconds)",
+          "retries": "Retries",
+          "inter_request_delay_ms": "Delay between requests (ms)",
+          "connect_per_transaction": "New TCP connection per transaction"
+        },
+        "data_description": {
+          "location": "Becomes part of every entity name and cannot be changed later. Keep it short, without accents.",
+          "connect_per_transaction": "Keep enabled when several clients use the gateway."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The device does not respond. Check the gateway address, port and unit ID."
+    },
+    "abort": {
+      "already_configured": "This device is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Communication settings",
+        "description": "The polling interval applies to this device. The other values are shared by all devices on the same gateway, using those of the device loaded first.",
+        "data": {
+          "scan_interval": "Polling interval (seconds)",
+          "timeout": "Timeout (seconds)",
+          "retries": "Retries",
+          "inter_request_delay_ms": "Delay between requests (ms)",
+          "connect_per_transaction": "New TCP connection per transaction"
+        }
+      }
+    }
+  },
+  "selector": {
+    "device_type": {
+      "options": {
+        "charger": "Tracer AN solar charge controller",
+        "inverter": "IPower inverter"
+      }
+    }
+  }
+}

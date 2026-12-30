@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Typ zařízení",
+        "description": "Vyber, co přidáváš.\n\n{charger_desc}\n\n{inverter_desc}",
+        "data": {
+          "device_type": "Typ zařízení"
+        }
+      },
+      "connection": {
+        "title": "Připojení",
+        "description": "Zadej adresu brány Modbus TCP→RTU a číslo zařízení na sběrnici.",
+        "data": {
+          "host": "IP adresa brány",
+          "port": "Port",
+          "unit_id": "Modbus ID zařízení",
+          "location": "Umístění",
+          "scan_interval": "Interval čtení (sekundy)",
+          "timeout": "Timeout (sekundy)",
+          "retries": "Počet opakování",
+          "inter_request_delay_ms": "Prodleva mezi dotazy (ms)",
+          "connect_per_transaction": "Nové TCP spojení pro každou transakci"
+        },
+        "data_description": {
+          "location": "Je součástí názvu všech entit a později ho nejde změnit. Krátce a bez diakritiky, např. garaz.",
+          "connect_per_transaction": "Nech zapnuté, pokud bránu používá víc klientů."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Zařízení neodpovídá. Zkontroluj adresu brány, port a Modbus ID."
+    },
+    "abort": {
+      "already_configured": "Toto zařízení už je přidané."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nastavení komunikace",
+        "description": "Interval čtení platí pro toto zařízení. Ostatní hodnoty sdílejí všechna zařízení na stejné bráně a platí nastavení toho, které se načetlo první.",
+        "data": {
+          "scan_interval": "Interval čtení (sekundy)",
+          "timeout": "Timeout (sekundy)",
+          "retries": "Počet opakování",
+          "inter_request_delay_ms": "Prodleva mezi dotazy (ms)",
+          "connect_per_transaction": "Nové TCP spojení pro každou transakci"
+        }
+      }
+    }
+  },
+  "selector": {
+    "device_type": {
+      "options": {
+        "charger": "Solární regulátor Tracer AN",
+        "inverter": "Měnič IPower"
+      }
+    }
+  }
+}
