@@ -1,0 +1,335 @@
+title: Epever Tracer (Garaz)
+views:
+  - title: Overview
+    path: epever_overview
+    icon: mdi:solar-power
+    cards:
+      - type: glance
+        title: Live
+        columns: 4
+        entities:
+          - entity: sensor.garaz_charger_pv_voltage
+            name: PV Voltage
+          - entity: sensor.garaz_charger_pv_current
+            name: PV Current
+          - entity: sensor.garaz_charger_pv_power
+            name: PV Power
+          - entity: sensor.garaz_charger_battery_soc
+            name: SOC
+          - entity: sensor.garaz_charger_battery_voltage
+            name: Bat Voltage
+          - entity: sensor.garaz_charger_battery_current
+            name: Bat Current
+          - entity: sensor.garaz_charger_charging_status
+            name: Charging
+          - entity: sensor.garaz_charger_load_power
+            name: Load Power
+  - title: Energy Information
+    path: epever_energy
+    icon: mdi:lightning-bolt
+    cards:
+      - type: entities
+        title: Generated Energy
+        entities:
+          - entity: sensor.garaz_charger_generated_energy_today
+            name: Daily Generation
+          - entity: sensor.garaz_charger_generated_energy_month
+            name: Monthly Generation
+          - entity: sensor.garaz_charger_generated_energy_year
+            name: Annually Generation
+          - entity: sensor.garaz_charger_generated_energy_total
+            name: Total Generation
+      - type: entities
+        title: Consumed Energy (Load)
+        entities:
+          - entity: sensor.garaz_charger_load_energy_today
+            name: Daily Usage
+          - entity: sensor.garaz_charger_load_energy_month
+            name: Monthly Usage
+          - entity: sensor.garaz_charger_load_energy_year
+            name: Annually Usage
+          - entity: sensor.garaz_charger_load_energy_total
+            name: Total Usage
+  - title: PV Information
+    path: epever_pv
+    icon: mdi:solar-panel
+    cards:
+      - type: entities
+        title: PV (Solar Array)
+        entities:
+          - entity: sensor.garaz_charger_pv_voltage
+            name: PV Voltage
+          - entity: sensor.garaz_charger_pv_current
+            name: PV Current
+          - entity: sensor.garaz_charger_pv_power
+            name: PV Power
+          - entity: sensor.garaz_charger_pv_voltage_max_today
+            name: PV Max Voltage Today
+          - entity: sensor.garaz_charger_pv_voltage_min_today
+            name: PV Min Voltage Today
+  - title: Battery Information
+    path: epever_battery
+    icon: mdi:battery
+    cards:
+      - type: entities
+        title: Battery Live Data
+        entities:
+          - entity: sensor.garaz_charger_battery_voltage
+            name: Battery Voltage
+          - entity: sensor.garaz_charger_battery_current
+            name: Battery Current
+          - entity: sensor.garaz_charger_battery_charging_voltage
+            name: Charging Voltage
+          - entity: sensor.garaz_charger_battery_charging_current
+            name: Charging Current
+          - entity: sensor.garaz_charger_battery_charging_power
+            name: Charging Power
+          - entity: sensor.garaz_charger_battery_soc
+            name: Battery SOC
+          - entity: sensor.garaz_charger_battery_temperature
+            name: Battery Temperature
+          - entity: sensor.garaz_charger_remote_battery_temperature
+            name: Remote Battery Temp
+          - entity: sensor.garaz_charger_charging_status
+            name: Charging Status
+      - type: entities
+        title: Battery Daily Min / Max
+        entities:
+          - entity: sensor.garaz_charger_battery_voltage_max_today
+            name: Maximum Battery Voltage
+          - entity: sensor.garaz_charger_battery_voltage_min_today
+            name: Minimum Battery Voltage
+      - type: entities
+        title: Battery Alarms
+        entities:
+          - entity: sensor.garaz_charger_battery_voltage_alarm
+            name: Battery Voltage Alarm
+          - entity: sensor.garaz_charger_battery_temperature_alarm
+            name: Battery Temperature Alarm
+  - title: Device Information
+    path: epever_device
+    icon: mdi:chip
+    cards:
+      - type: entities
+        title: Device Status
+        entities:
+          - entity: sensor.garaz_charger_device_temperature
+            name: Device Temperature
+          - entity: sensor.garaz_charger_input_voltage_status
+            name: Input Voltage Status
+          - entity: sensor.garaz_charger_system_voltage_status
+            name: System Voltage Status
+          - entity: sensor.garaz_charger_device_fault
+            name: Device Fault
+      - type: entities
+        title: Detailed Status (Diagnostic)
+        entities:
+          - entity: sensor.garaz_charger_charging_equipment_status
+            name: Charging Equipment Status
+          - entity: sensor.garaz_charger_discharging_equipment_status
+            name: Discharging Equipment Status
+          - entity: sensor.garaz_charger_battery_status
+            name: Battery Status
+      - type: entities
+        title: Fault Bits (Binary Sensors)
+        entities:
+          - entity: binary_sensor.garaz_charger_fault
+            name: General Fault
+          - entity: binary_sensor.garaz_charger_running
+            name: Running
+          - entity: binary_sensor.garaz_charger_charging_mosfet_short
+            name: Charging MOSFET Short
+          - entity: binary_sensor.garaz_charger_charging_or_anti_reverse_mosfet_open
+            name: Chg / Anti-Reverse MOSFET Open
+          - entity: binary_sensor.garaz_charger_anti_reverse_mosfet_short
+            name: Anti-Reverse MOSFET Short
+          - entity: binary_sensor.garaz_charger_input_over_current
+            name: Input Over Current
+          - entity: binary_sensor.garaz_charger_load_over_current
+            name: Load Over Current
+          - entity: binary_sensor.garaz_charger_load_short_circuit
+            name: Load Short Circuit
+          - entity: binary_sensor.garaz_charger_load_mosfet_short
+            name: Load MOSFET Short
+          - entity: binary_sensor.garaz_charger_pv_input_short_circuit
+            name: PV Input Short Circuit
+  - title: Battery Param Settings
+    path: epever_bat_param
+    icon: mdi:battery-cog
+    cards:
+      - type: entities
+        title: Battery Parameter Settings
+        entities:
+          - entity: number.garaz_charger_battery_capacity
+            name: Battery Capacity
+          - entity: number.garaz_charger_boost_charging_time
+            name: Boost Charging Time
+          - entity: number.garaz_charger_equalize_charging_time
+            name: Equalize Charging Time
+          - entity: number.garaz_charger_battery_temperature_upper_limit
+            name: Battery Temperature Upper Limit
+          - entity: number.garaz_charger_battery_temperature_lower_limit
+            name: Battery Temperature Lower Limit
+          - entity: number.garaz_charger_temperature_compensation_coefficient
+            name: Temperature Compensation
+  - title: Battery Control
+    path: epever_bat_control
+    icon: mdi:tune
+    cards:
+      - type: entities
+        title: Battery Control Parameter
+        entities:
+          - entity: select.garaz_charger_battery_type
+            name: Battery Type
+          - entity: select.garaz_charger_battery_rated_voltage_mode
+            name: Rated Voltage
+          - entity: number.garaz_charger_high_voltage_disconnect
+            name: Overvoltage Disconnect Voltage
+          - entity: number.garaz_charger_charging_limit_voltage
+            name: Charging Limit Voltage
+          - entity: number.garaz_charger_over_voltage_reconnect
+            name: Overvoltage Recovery Voltage
+          - entity: number.garaz_charger_equalization_voltage
+            name: Equalize Charging Voltage
+          - entity: number.garaz_charger_boost_voltage
+            name: Bulk Charging Voltage
+          - entity: number.garaz_charger_float_voltage
+            name: Float Charging Voltage
+          - entity: number.garaz_charger_boost_reconnect_voltage
+            name: Bulk Voltage Recovery Voltage
+          - entity: number.garaz_charger_low_voltage_reconnect
+            name: Low Voltage Recovery Voltage
+          - entity: number.garaz_charger_under_voltage_recover
+            name: Undervoltage Alarm Recovery Voltage
+          - entity: number.garaz_charger_under_voltage_warning
+            name: Undervoltage Alarm Voltage
+          - entity: number.garaz_charger_low_voltage_disconnect
+            name: Low Voltage Disconnect Voltage
+          - entity: number.garaz_charger_discharging_limit_voltage
+            name: Discharging Voltage Limit
+          - entity: select.garaz_charger_li_ion_battery_protect_management_mode
+            name: Li-ion Battery Protect
+  - title: Device Param Settings
+    path: epever_dev_param
+    icon: mdi:cog
+    cards:
+      - type: entities
+        title: Device Parameter Settings
+        entities:
+          - entity: number.garaz_charger_backlight_time
+            name: Backlight Time
+          - entity: number.garaz_charger_device_temperature_upper_limit
+            name: Device Temperature Upper Limit
+          - entity: number.garaz_charger_device_over_temperature_recovery
+            name: Device Over Temperature Recovery
+  - title: Product Information
+    path: epever_product
+    icon: mdi:information-outline
+    cards:
+      - type: entities
+        title: Product Information
+        entities:
+          - entity: sensor.garaz_charger_pv_rated_voltage
+            name: PV Max Open-circuit Voltage
+          - entity: sensor.garaz_charger_pv_rated_current
+            name: PV Max Input Current
+          - entity: sensor.garaz_charger_pv_rated_power
+            name: PV Rated Charging Power
+          - entity: sensor.garaz_charger_battery_rated_voltage_reported
+            name: Battery Rated Voltage
+          - entity: sensor.garaz_charger_battery_rated_current
+            name: Rated Charging Current
+          - entity: sensor.garaz_charger_rated_load_current
+            name: Rated Load Current
+          - entity: sensor.garaz_charger_battery_rated_power
+            name: Rated Load Power
+          - entity: sensor.garaz_charger_battery_real_rated_voltage
+            name: Current Rated Voltage Level
+          - entity: sensor.garaz_charger_battery_capacity
+            name: Battery Capacity
+  - title: Load Timing
+    path: epever_load_timing
+    icon: mdi:timer-outline
+    cards:
+      - type: entities
+        title: Load Output Mode
+        entities:
+          - entity: select.garaz_charger_load_controlling_mode
+            name: Load Controlling Mode
+          - entity: select.garaz_charger_load_timer_selection
+            name: Load Timer Selection
+          - entity: switch.garaz_charger_load_manual_on
+            name: Load Manual On
+      - type: entities
+        title: Working Time Length
+        entities:
+          - entity: number.garaz_charger_load_working_time_1_hour
+            name: Working Time 1 — Hour
+          - entity: number.garaz_charger_load_working_time_1_minute
+            name: Working Time 1 — Minute
+          - entity: number.garaz_charger_load_working_time_2_hour
+            name: Working Time 2 — Hour
+          - entity: number.garaz_charger_load_working_time_2_minute
+            name: Working Time 2 — Minute
+      - type: entities
+        title: Turn On / Off Timing 1
+        entities:
+          - entity: number.garaz_charger_turn_on_timing_1_hour
+            name: Turn On 1 — Hour
+          - entity: number.garaz_charger_turn_on_timing_1_minute
+            name: Turn On 1 — Minute
+          - entity: number.garaz_charger_turn_on_timing_1_second
+            name: Turn On 1 — Second
+          - entity: number.garaz_charger_turn_off_timing_1_hour
+            name: Turn Off 1 — Hour
+          - entity: number.garaz_charger_turn_off_timing_1_minute
+            name: Turn Off 1 — Minute
+          - entity: number.garaz_charger_turn_off_timing_1_second
+            name: Turn Off 1 — Second
+      - type: entities
+        title: Turn On / Off Timing 2
+        entities:
+          - entity: number.garaz_charger_turn_on_timing_2_hour
+            name: Turn On 2 — Hour
+          - entity: number.garaz_charger_turn_on_timing_2_minute
+            name: Turn On 2 — Minute
+          - entity: number.garaz_charger_turn_on_timing_2_second
+            name: Turn On 2 — Second
+          - entity: number.garaz_charger_turn_off_timing_2_hour
+            name: Turn Off 2 — Hour
+          - entity: number.garaz_charger_turn_off_timing_2_minute
+            name: Turn Off 2 — Minute
+          - entity: number.garaz_charger_turn_off_timing_2_second
+            name: Turn Off 2 — Second
+      - type: entities
+        title: Night / Light Timing
+        entities:
+          - entity: number.garaz_charger_night_length_hour
+            name: Night Length — Hour
+          - entity: number.garaz_charger_night_length_minute
+            name: Night Length — Minute
+  - title: Basic Parameters
+    path: epever_basic
+    icon: mdi:wrench
+    cards:
+      - type: entities
+        title: Basic Parameter Settings
+        entities:
+          - entity: switch.garaz_charger_return_to_default
+            name: Return To Default
+          - entity: switch.garaz_charger_clear_accumulated_energy
+            name: Clear Accumulated Energy
+      - type: entities
+        title: Write Protection
+        entities:
+          - entity: switch.epever_tracer_garaz_charger_write_enabled
+            name: Write Enabled (safety gate)
+      - type: entities
+        title: Output / Load Control
+        entities:
+          - entity: switch.garaz_charger_charging_device
+            name: Charging Device On/Off
+          - entity: switch.garaz_charger_output_manual_mode
+            name: Output Manual Mode
+          - entity: switch.garaz_charger_load_manual_on
+            name: Load Manual On

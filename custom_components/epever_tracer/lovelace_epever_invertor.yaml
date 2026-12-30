@@ -1,0 +1,65 @@
+title: Epever Tracer (Pergola)
+views:
+  - title: PV Information
+    path: epever_pv
+    icon: mdi:solar-panel
+    cards:
+      - type: entities
+        title: PV (Solar Array)
+        entities:
+          - entity: sensor.pergola_charger_pv_voltage
+            name: PV Voltage
+          - entity: sensor.pergola_charger_pv_current
+            name: PV Current
+          - entity: sensor.pergola_charger_pv_power
+            name: PV Power
+          - entity: sensor.pergola_charger_pv_voltage_max_today
+            name: PV Max Voltage Today
+          - entity: sensor.pergola_charger_pv_voltage_min_today
+            name: PV Min Voltage Today
+      - type: entities
+        entities:
+          - sensor.garaz_inverter_device_temperature
+          - sensor.garaz_inverter_heat_sink_temperature
+          - sensor.garaz_inverter_input_current
+          - sensor.garaz_inverter_input_power
+          - sensor.garaz_inverter_input_voltage
+          - sensor.garaz_inverter_output_current
+          - sensor.garaz_inverter_output_power
+          - sensor.garaz_inverter_output_voltage
+        title: Epever Inverter - Garaz inverter
+      - type: entities
+        entities:
+          - select.garaz_inverter_output_ac_frequency
+          - select.garaz_inverter_output_ac_voltage
+          - number.garaz_inverter_over_discharge_recovery_voltage
+          - number.garaz_inverter_over_discharge_voltage_5_s
+          - number.garaz_inverter_over_voltage_5_s
+          - number.garaz_inverter_over_voltage_recovery_voltage
+          - switch.garaz_inverter_remote_control
+          - entity: switch.epever_inverter_garaz_inverter_write_enabled
+            name: Write enabled
+        title: Epever Inverter - Garaz inverter
+      - type: entities
+        entities:
+          - binary_sensor.garaz_inverter_abnormal_output_voltage
+          - binary_sensor.garaz_inverter_fault
+          - sensor.garaz_inverter_high_input_current_rated_fixed
+          - sensor.garaz_inverter_high_input_current_recovery_fixed
+          - sensor.garaz_inverter_high_voltage_disconnect_5s
+          - sensor.garaz_inverter_high_voltage_disconnect_immediate_fixed
+          - sensor.garaz_inverter_high_voltage_recovery
+          - binary_sensor.garaz_inverter_high_voltage_side_short
+          - binary_sensor.garaz_inverter_input_over_current
+          - sensor.garaz_inverter_inverter_status
+          - sensor.garaz_inverter_inverter_status_raw
+          - sensor.garaz_inverter_low_voltage_disconnect_5s
+          - sensor.garaz_inverter_low_voltage_disconnect_immediate_fixed
+          - sensor.garaz_inverter_low_voltage_recovery
+          - binary_sensor.garaz_inverter_output_fail
+          - binary_sensor.garaz_inverter_over_temperature
+          - binary_sensor.garaz_inverter_running
+          - binary_sensor.garaz_inverter_short_circuit
+          - binary_sensor.garaz_inverter_unable_to_discharge
+          - binary_sensor.garaz_inverter_unable_to_stop_discharging
+        title: Epever Inverter - Garaz inverter
