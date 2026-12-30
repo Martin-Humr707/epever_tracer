@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import datetime
 
@@ -106,13 +105,11 @@ class ChargerSyncClockButton(_ButtonBase):
 
         uid = self._coordinator._unit_id
         client = self._coordinator._client
-        executor = self._coordinator._executor
         lock = self._coordinator._lock
 
         try:
             async with lock:
-                await asyncio.get_event_loop().run_in_executor(
-                    executor,
+                await self._coordinator.async_run(
                     lambda: client.write_holding_block(CHARGER_RTC_BASE, block, unit_id=uid),
                 )
             _LOGGER.info(

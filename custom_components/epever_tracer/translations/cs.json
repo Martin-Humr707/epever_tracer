@@ -39,7 +39,7 @@
     "step": {
       "init": {
         "title": "Nastavení komunikace",
-        "description": "Interval čtení platí pro toto zařízení. Ostatní hodnoty sdílejí všechna zařízení na stejné bráně a platí nastavení toho, které se načetlo první.",
+        "description": "Hodnoty platí jen pro toto zařízení, i když bránu sdílí s dalšími.",
         "data": {
           "scan_interval": "Interval čtení (sekundy)",
           "timeout": "Timeout (sekundy)",
