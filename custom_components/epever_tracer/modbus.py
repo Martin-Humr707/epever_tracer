@@ -7,6 +7,8 @@ from typing import Any, Dict, List, Optional
 
 from pymodbus.client import ModbusTcpClient
 
+from .trace import BusTrace
+
 
 @dataclass
 class ModbusConnOpts:
@@ -42,6 +44,7 @@ class TracerModbusClient:
         self._opts = opts
         self._logger = logger
         self._client: Optional[ModbusTcpClient] = None
+        self.trace = BusTrace()
         # threading.Lock: additional safety net for direct calls outside executor context.
         # With the single-threaded executor in coordinator.py this lock is normally
         # redundant, but kept as a hard guard for any future direct usage.
@@ -55,9 +58,45 @@ class TracerModbusClient:
                 host=self._opts.host,
                 port=self._opts.port,
                 timeout=float(self._opts.timeout),
+                # Retries are handled here, with inter_delay_ms between attempts.
+                # pymodbus would otherwise add 3 silent resends to every attempt.
+                retries=0,
             )
         if not self._client.connect():
             raise ConnectionError("Modbus TCP connect failed")
+
+    def apply_opts(self, opts: ModbusConnOpts) -> None:
+        """Use the calling device's own settings for the transactions that follow.
+
+        The client is shared by all devices on the gateway. Call this only from
+        the gateway's single-threaded executor, right before the transaction.
+        """
+        if opts is self._opts:
+            return
+        if (opts.host, opts.port, opts.timeout) != (
+            self._opts.host, self._opts.port, self._opts.timeout,
+        ):
+            self.close()  # the timeout is fixed when the TCP client is created
+        self._opts = opts
+
+    def _attempt(self, op: str, address: int, count: int, unit_id: int | None, attempt: int, send):
+        """Send one request, record how it went and return the response."""
+        uid = int(unit_id) if unit_id is not None else int(self._opts.unit_id)
+        started = time.monotonic()
+        error: str | None = None
+        try:
+            rr = send()
+            if rr is None or rr.isError():
+                raise IOError(f"Modbus {op} error at 0x{address:04X}: {rr}")
+            return rr
+        except Exception as e:
+            error = f"{type(e).__name__}: {e}"
+            raise
+        finally:
+            self.trace.record(
+                unit=uid, op=op, address=address, count=count, attempt=attempt,
+                duration_ms=(time.monotonic() - started) * 1000.0, error=error,
+            )
 
     def close(self) -> None:
         if self._client:
@@ -122,6 +161,19 @@ class TracerModbusClient:
 
         raise TypeError(f"Unsupported pymodbus signature for {method_name}()")
 
+    def _call_unit(self, method_name: str, unit_id: int | None, **kwargs: Any):
+        """Call a pymodbus method; the unit-id keyword differs between versions."""
+        self.connect()
+        assert self._client is not None
+        method = getattr(self._client, method_name)
+        uid = int(unit_id) if unit_id is not None else int(self._opts.unit_id)
+        for key in ("device_id", "slave", "unit"):
+            try:
+                return method(**kwargs, **{key: uid})
+            except TypeError:
+                continue
+        raise TypeError(f"Unsupported pymodbus signature for {method_name}()")
+
     # ------------------------------------------------------------------
     # Input registers (FC=04)
     # ------------------------------------------------------------------
@@ -129,11 +181,12 @@ class TracerModbusClient:
     def read_input_block(self, address: int, count: int, unit_id: int | None = None) -> List[int]:
         last_err: Optional[Exception] = None
         with self._thread_lock:
-            for _ in range(max(1, int(self._opts.retries) + 1)):
+            for attempt in range(1, max(1, int(self._opts.retries) + 1) + 1):
                 try:
-                    rr = self._call("read_input_registers", address=address, count=count, unit_id=unit_id)
-                    if rr is None or rr.isError():
-                        raise IOError(f"Modbus input read error at 0x{address:04X}: {rr}")
+                    rr = self._attempt(
+                        "FC04 read", address, count, unit_id, attempt,
+                        lambda: self._call("read_input_registers", address=address, count=count, unit_id=unit_id),
+                    )
                     return list(rr.registers)
                 except Exception as e:
                     last_err = e
@@ -147,11 +200,12 @@ class TracerModbusClient:
     def read_holding_block(self, address: int, count: int, unit_id: int | None = None) -> List[int]:
         last_err: Optional[Exception] = None
         with self._thread_lock:
-            for _ in range(max(1, int(self._opts.retries) + 1)):
+            for attempt in range(1, max(1, int(self._opts.retries) + 1) + 1):
                 try:
-                    rr = self._call("read_holding_registers", address=address, count=count, unit_id=unit_id)
-                    if rr is None or rr.isError():
-                        raise IOError(f"Modbus holding read error at 0x{address:04X}: {rr}")
+                    rr = self._attempt(
+                        "FC03 read", address, count, unit_id, attempt,
+                        lambda: self._call("read_holding_registers", address=address, count=count, unit_id=unit_id),
+                    )
                     return list(rr.registers)
                 except Exception as e:
                     last_err = e
@@ -201,11 +255,12 @@ class TracerModbusClient:
         last_err: Optional[Exception] = None
         with self._thread_lock:
             try:
-                for _ in range(max(1, int(self._opts.retries) + 1)):
+                for attempt in range(1, max(1, int(self._opts.retries) + 1) + 1):
                     try:
-                        rr = self._call("write_register", address=address, value=v, unit_id=unit_id)
-                        if rr is None or rr.isError():
-                            raise IOError(f"Modbus FC06 write error at 0x{address:04X}: {rr}")
+                        rr = self._attempt(
+                            "FC06 write", address, 1, unit_id, attempt,
+                            lambda: self._call("write_register", address=address, value=v, unit_id=unit_id),
+                        )
                         return
                     except Exception as e:
                         last_err = e
@@ -240,28 +295,12 @@ class TracerModbusClient:
 
         with self._thread_lock:
             try:
-                for _ in range(max(1, int(self._opts.retries) + 1)):
+                for attempt in range(1, max(1, int(self._opts.retries) + 1) + 1):
                     try:
-                        self.connect()
-                        assert self._client is not None
-                        uid = int(unit_id) if unit_id is not None else int(self._opts.unit_id)
-                        rr = None
-                        for key in ("slave", "unit", "device_id"):
-                            try:
-                                rr = self._client.write_registers(
-                                    address=start_address, values=int_values, **{key: uid}
-                                )
-                                break
-                            except TypeError:
-                                continue
-                        else:
-                            rr = self._client.write_registers(start_address, int_values, uid)
-
-                        if rr is None or rr.isError():
-                            raise IOError(
-                                f"Modbus FC16 block write error at 0x{start_address:04X} "
-                                f"(count={len(int_values)}): {rr}"
-                            )
+                        rr = self._attempt(
+                            "FC16 write", start_address, len(int_values), unit_id, attempt,
+                            lambda: self._call_unit("write_registers", unit_id, address=start_address, values=int_values),
+                        )
                         return
                     except Exception as e:
                         last_err = e
@@ -282,23 +321,12 @@ class TracerModbusClient:
         last_err: Optional[Exception] = None
         with self._thread_lock:
             try:
-                for _ in range(max(1, int(self._opts.retries) + 1)):
+                for attempt in range(1, max(1, int(self._opts.retries) + 1) + 1):
                     try:
-                        self.connect()
-                        assert self._client is not None
-                        uid = int(unit_id) if unit_id is not None else int(self._opts.unit_id)
-                        rr = None
-                        for key in ("slave", "unit", "device_id"):
-                            try:
-                                rr = self._client.read_coils(address=address, count=1, **{key: uid})
-                                break
-                            except TypeError:
-                                continue
-                        else:
-                            rr = self._client.read_coils(address, 1, uid)
-
-                        if rr is None or rr.isError():
-                            raise IOError(f"Modbus FC01 coil read error at 0x{address:04X}: {rr}")
+                        rr = self._attempt(
+                            "FC01 read", address, 1, unit_id, attempt,
+                            lambda: self._call_unit("read_coils", unit_id, address=address, count=1),
+                        )
                         return bool(rr.bits[0])
                     except Exception as e:
                         last_err = e
@@ -312,23 +340,12 @@ class TracerModbusClient:
         last_err: Optional[Exception] = None
         with self._thread_lock:
             try:
-                for _ in range(max(1, int(self._opts.retries) + 1)):
+                for attempt in range(1, max(1, int(self._opts.retries) + 1) + 1):
                     try:
-                        self.connect()
-                        assert self._client is not None
-                        uid = int(unit_id) if unit_id is not None else int(self._opts.unit_id)
-                        rr = None
-                        for key in ("slave", "unit", "device_id"):
-                            try:
-                                rr = self._client.write_coil(address=address, value=bool(value), **{key: uid})
-                                break
-                            except TypeError:
-                                continue
-                        else:
-                            rr = self._client.write_coil(address, bool(value), uid)
-
-                        if rr is None or rr.isError():
-                            raise IOError(f"Modbus FC05 coil write error at 0x{address:04X}: {rr}")
+                        rr = self._attempt(
+                            "FC05 write", address, 1, unit_id, attempt,
+                            lambda: self._call_unit("write_coil", unit_id, address=address, value=bool(value)),
+                        )
                         return
                     except Exception as e:
                         last_err = e
@@ -346,23 +363,12 @@ class TracerModbusClient:
         last_err: Optional[Exception] = None
         with self._thread_lock:
             try:
-                for _ in range(max(1, int(self._opts.retries) + 1)):
+                for attempt in range(1, max(1, int(self._opts.retries) + 1) + 1):
                     try:
-                        self.connect()
-                        assert self._client is not None
-                        uid = int(unit_id) if unit_id is not None else int(self._opts.unit_id)
-                        rr = None
-                        for key in ("slave", "unit", "device_id"):
-                            try:
-                                rr = self._client.read_discrete_inputs(address=address, count=1, **{key: uid})
-                                break
-                            except TypeError:
-                                continue
-                        else:
-                            rr = self._client.read_discrete_inputs(address, 1, uid)
-
-                        if rr is None or rr.isError():
-                            raise IOError(f"Modbus FC02 discrete read error at 0x{address:04X}: {rr}")
+                        rr = self._attempt(
+                            "FC02 read", address, 1, unit_id, attempt,
+                            lambda: self._call_unit("read_discrete_inputs", unit_id, address=address, count=1),
+                        )
                         return bool(rr.bits[0])
                     except Exception as e:
                         last_err = e

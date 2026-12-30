@@ -25,10 +25,11 @@ Projekt nesouvisí s firmou EPEVER. Název a logo patří jejich vlastníkovi.
 
 Do panelu Energie patří jen celkové počítadlo **Generated Energy Total**.
 
-## Známá omezení
+## Diagnostika sběrnice
 
-- Timeout, počet opakování a prodleva mezi dotazy jsou společné pro celou bránu. Platí nastavení zařízení, které se načetlo první.
-- Senzor **Over Temperature** u měniče se zatím nenačítá.
+Integrace si v paměti drží záznam komunikace s bránou: počty dotazů, chyb a dobu odezvy každého zařízení a posledních 50 chyb i s dotazy, které jim předcházely.
+
+Stáhneš ho v **Nastavení → Zařízení a služby → Epever Tracer**, u libovolného zařízení tři tečky → **Stáhnout diagnostiku**. Soubor obsahuje všechna zařízení na stejné bráně, bez IP adresy. Po restartu Home Assistantu začíná záznam znovu.
 
 ## Podrobný log
 

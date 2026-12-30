@@ -45,6 +45,7 @@ from .const import (
     BATTERY_TYPE_REGISTER,
     INVERTER_VBLOCK_BASE,
     INVERTER_VBLOCK_LEN,
+    INVERTER_DISCRETE_OVER_TEMP,
 )
 from .modbus import ModbusConnOpts, TracerModbusClient
 
@@ -112,16 +113,19 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
             entry.data.get(CONF_CONNECT_PER_TRANSACTION, DEFAULT_CONNECT_PER_TRANSACTION)
         )
 
+        # Each device keeps its own options; async_run() applies them to the shared client.
+        opts = ModbusConnOpts(
+            host=host,
+            port=port,
+            unit_id=unit_id,
+            timeout=timeout,
+            retries=retries,
+            inter_delay_ms=inter_delay_ms,
+            connect_per_transaction=connect_per_transaction,
+        )
+        self._opts = opts
+
         if conn_key not in shared:
-            opts = ModbusConnOpts(
-                host=host,
-                port=port,
-                unit_id=unit_id,
-                timeout=timeout,
-                retries=retries,
-                inter_delay_ms=inter_delay_ms,
-                connect_per_transaction=connect_per_transaction,
-            )
             shared[conn_key] = {
                 "client":   TracerModbusClient(opts, logger=_LOGGER),
                 "lock":     asyncio.Lock(),
@@ -145,7 +149,10 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
         self._client:   TracerModbusClient               = shared[conn_key]["client"]
         self._lock:     asyncio.Lock                     = shared[conn_key]["lock"]
         self._executor: concurrent.futures.ThreadPoolExecutor = shared[conn_key]["executor"]
+        self._conn_key = conn_key
         self._unit_id = unit_id
+        # Failed reads of the over-temperature input; not every firmware supports it.
+        self._over_temp_failures = 0
 
     # ------------------------------------------------------------------
     # Helpers
@@ -157,8 +164,31 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
     def is_inverter(self) -> bool:
         return self.device_type == DEVICE_TYPE_INVERTER
 
-    async def async_close(self) -> None:
-        await asyncio.get_event_loop().run_in_executor(self._executor, self._client.close)
+    async def async_run(self, func):
+        """Run a Modbus call on the gateway thread with this device's settings."""
+
+        def _job():
+            self._client.apply_opts(self._opts)
+            return func()
+
+        return await asyncio.get_running_loop().run_in_executor(self._executor, _job)
+
+    async def async_release_gateway(self) -> None:
+        """Close the gateway connection when no other device uses it any more."""
+        domain_data = self.hass.data[DOMAIN]
+        if any(
+            key != "_shared" and item["coordinator"]._client is self._client
+            for key, item in domain_data.items()
+        ):
+            return
+        domain_data["_shared"].pop(self._conn_key, None)
+        await self.async_run(self._client.close)
+        self._executor.shutdown(wait=False)
+
+    @property
+    def trace(self):
+        """Transaction record of the gateway this device is connected to."""
+        return self._client.trace
 
     def set_write_enabled(self, enabled: bool) -> None:
         self.hass.data[DOMAIN][self.entry.entry_id][CONF_WRITE_ENABLED] = bool(enabled)
@@ -185,10 +215,10 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
     async def _poll_charger(self) -> Dict:
         """Poll all charger input registers, holding registers, and persistent coil states."""
         uid = self._unit_id
-        data = await asyncio.get_event_loop().run_in_executor(self._executor, 
+        data = await self.async_run(
             lambda: self._client.read_blocks(list(CHARGER_INPUT_BLOCKS), unit_id=uid)
         )
-        holding = await asyncio.get_event_loop().run_in_executor(self._executor, 
+        holding = await self.async_run(
             lambda: self._client.read_blocks(list(CHARGER_HOLDING_BLOCKS), holding=True, unit_id=uid)
         )
         data.update(holding)
@@ -200,7 +230,7 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
             (CHARGER_COIL_KEY_LOAD_MAN, CHARGER_COIL_LOAD_MANUAL),
         ):
             try:
-                val = await asyncio.get_event_loop().run_in_executor(self._executor, 
+                val = await self.async_run(
                     lambda a=coil_addr: self._client.read_coil(a, unit_id=uid)
                 )
                 data[coil_key] = val
@@ -215,14 +245,14 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
         data: Dict = {}
 
         # FC04 — input registers
-        input_data = await asyncio.get_event_loop().run_in_executor(self._executor, 
+        input_data = await self.async_run(
             lambda: self._client.read_blocks(list(INVERTER_INPUT_BLOCKS), unit_id=uid)
         )
         data.update(input_data)
 
         # FC03 — voltage protection thresholds (mandatory on all models)
         try:
-            holding = await asyncio.get_event_loop().run_in_executor(self._executor, 
+            holding = await self.async_run(
                 lambda: self._client.read_blocks([(0x902F, 8)], holding=True, unit_id=uid)
             )
             data.update(holding)
@@ -232,7 +262,7 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
         # FC03 — AC output voltage/frequency setting (IP-Plus only, non-fatal)
         for block in [(0x9022, 1), (0x9023, 1)]:
             try:
-                result = await asyncio.get_event_loop().run_in_executor(self._executor, 
+                result = await self.async_run(
                     lambda b=block: self._client.read_blocks([b], holding=True, unit_id=uid)
                 )
                 data.update(result)
@@ -249,12 +279,26 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
             (COIL_KEY_PSAVING, 0x04),
         ):
             try:
-                val = await asyncio.get_event_loop().run_in_executor(self._executor, 
+                val = await self.async_run(
                     lambda a=coil_addr: self._client.read_coil(a, unit_id=uid)
                 )
                 data[coil_key] = val
             except Exception as e:
                 _LOGGER.debug("Coil 0x%02X read failed: %s", coil_addr, e)
+
+        # FC02 — over-temperature input (non-fatal; given up after 3 failures so an
+        # unsupported input does not keep blocking the bus with timeouts)
+        if self._over_temp_failures < 3:
+            try:
+                data[INVERTER_DISCRETE_OVER_TEMP] = await self.async_run(
+                    lambda: self._client.read_discrete_input(
+                        INVERTER_DISCRETE_OVER_TEMP, unit_id=uid
+                    )
+                )
+                self._over_temp_failures = 0
+            except Exception as e:
+                self._over_temp_failures += 1
+                _LOGGER.debug("Over-temperature input read failed: %s", e)
 
         if not data:
             raise IOError("No inverter data could be read")
@@ -276,10 +320,10 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
                 CHARGER_HOLDING_BLOCKS if self.is_charger() else INVERTER_HOLDING_BLOCKS
             )
             async with self._lock:
-                await asyncio.get_event_loop().run_in_executor(self._executor, 
+                await self.async_run(
                     lambda: self._client.write_holding_u16(address, value, unit_id=uid)
                 )
-                fresh = await asyncio.get_event_loop().run_in_executor(self._executor, 
+                fresh = await self.async_run(
                     lambda: self._client.read_blocks(list(holding_blocks), holding=True, unit_id=uid)
                 )
             self.async_set_updated_data({**(self.data or {}), **fresh})
@@ -350,17 +394,17 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
         try:
             async with self._lock:
                 if force_user_defined:
-                    await asyncio.get_event_loop().run_in_executor(self._executor, 
+                    await self.async_run(
                         lambda: self._client.write_holding_u16(BATTERY_TYPE_REGISTER, 0, unit_id=uid)
                     )
                     await asyncio.sleep(pre_delay_ms / 1000.0)
 
-                await asyncio.get_event_loop().run_in_executor(self._executor, 
+                await self.async_run(
                     lambda: self._client.write_holding_block(BATTERY_BLOCK_BASE, block, unit_id=uid)
                 )
                 await asyncio.sleep(post_delay_ms / 1000.0)
 
-                fresh = await asyncio.get_event_loop().run_in_executor(self._executor, 
+                fresh = await self.async_run(
                     lambda: self._client.read_blocks(
                         list(CHARGER_HOLDING_BLOCKS), holding=True, unit_id=uid
                     )
@@ -418,11 +462,11 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
         uid = self._unit_id
         try:
             async with self._lock:
-                await asyncio.get_event_loop().run_in_executor(self._executor, 
+                await self.async_run(
                     lambda: self._client.write_holding_block(INVERTER_VBLOCK_BASE, block, unit_id=uid)
                 )
                 await asyncio.sleep(0.1)
-                fresh = await asyncio.get_event_loop().run_in_executor(self._executor, 
+                fresh = await self.async_run(
                     lambda: self._client.read_blocks(
                         list(INVERTER_HOLDING_BLOCKS), holding=True, unit_id=uid
                     )
@@ -445,13 +489,13 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
         uid = self._unit_id
         try:
             async with self._lock:
-                await asyncio.get_event_loop().run_in_executor(self._executor, 
+                await self.async_run(
                     lambda: self._client.write_coil(address, bool(value), unit_id=uid)
                 )
                 from .const import CHARGER_COIL_RESTORE_DEFAULTS, CHARGER_COIL_CLEAR_ENERGY
                 trigger_coils = {CHARGER_COIL_RESTORE_DEFAULTS, CHARGER_COIL_CLEAR_ENERGY}
                 if address not in trigger_coils:
-                    new_val = await asyncio.get_event_loop().run_in_executor(self._executor, 
+                    new_val = await self.async_run(
                         lambda: self._client.read_coil(address, unit_id=uid)
                     )
                 else:
@@ -483,10 +527,10 @@ class TracerCoordinator(DataUpdateCoordinator[Dict]):
         uid = self._unit_id
         try:
             async with self._lock:
-                await asyncio.get_event_loop().run_in_executor(self._executor, 
+                await self.async_run(
                     lambda: self._client.write_coil(address, bool(value), unit_id=uid)
                 )
-                new_val = await asyncio.get_event_loop().run_in_executor(self._executor, 
+                new_val = await self.async_run(
                     lambda: self._client.read_coil(address, unit_id=uid)
                 )
 

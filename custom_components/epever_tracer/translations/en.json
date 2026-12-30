@@ -39,7 +39,7 @@
     "step": {
       "init": {
         "title": "Communication settings",
-        "description": "The polling interval applies to this device. The other values are shared by all devices on the same gateway, using those of the device loaded first.",
+        "description": "These values apply to this device only, even when it shares the gateway with others.",
         "data": {
           "scan_interval": "Polling interval (seconds)",
           "timeout": "Timeout (seconds)",
